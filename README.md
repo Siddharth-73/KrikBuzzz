@@ -1,6 +1,12 @@
 # KrikBuzzz · India AI Open
 
-One always-running simulated match. React and Vite serve a mobile-first Midnight Lime match centre. Express, ws and SQLite run in one Node process. No paid cricket feed and no Docker.
+**Every Ball. Every Buzz.**
+
+Krikbuzz Live challenge entry for the India AI Open. Follow Delhi vs Mumbai, predict the next over, compete on a live leaderboard, chat with fans and ask questions about the current innings.
+
+[REST and WebSocket contracts](ARCHITECTURE.md) · [Validation](TESTING.md) · [AI usage](AI_USAGE.md)
+
+The demo plays a new delivery every 2.5 seconds. React and Vite serve a mobile-first Midnight Lime match centre. Express, ws and SQLite run in one Node process. No paid cricket feed and no Docker.
 
 ## Run locally
 
@@ -13,7 +19,20 @@ Use Node 24 and npm. From this directory run
 
 Open http://localhost:3000 and select Sign in → Create account. Enter a name, email and a password of at least six characters. Signup always makes a fan. Set ADMIN_EMAIL and ADMIN_PASSWORD before first startup for a private test admin. There are no hard-coded login credentials. An existing admin keeps the password from first creation. Use a long random JWT_SECRET to retain sessions across restarts. Production requires this secret.
 
-Use a real AI_KEY for the evaluation. The default is a Groq-compatible chat completions API. AI_URL is the complete endpoint and AI_MODEL must support function calling. Keys belong on the server only. Without a key, the app uses event descriptions, a small abuse filter and pattern-matched questions. This is offline development mode and does not fulfill the LLM requirement. A failed model call leaves the score running. Moderation fails closed on provider outages when a key is set.
+Use a real AI_KEY for the evaluation. The default is a Groq-compatible chat completions API. AI_URL is the complete endpoint and AI_MODEL must support function calling. Keys belong on the server only. In local development without a key, the app uses event descriptions, a small abuse filter and pattern-matched questions. This is offline development mode and does not fulfill the LLM requirement. A failed model call leaves the score running. Moderation fails closed on provider outages when a key is set.
+
+The server initializes the SQLite schema on startup. PORT defaults to 3000 and DB_PATH to match.db. Set NODE_ENV=production on the host. Production chat returns 503 without moderation credentials.
+
+## Follow a match
+
+Read GET /api/matches for the latest sequence. For a fresh local database, try this in the browser console.
+
+```js
+const socket = new WebSocket("ws://localhost:3000/ws?matchId=demo&since=0");
+socket.onmessage = ({data}) => console.log(JSON.parse(data));
+```
+
+Reconnect with the last processed ball sequence. Use GET /api/matches/demo/balls?since=100 for JSON history after delivery 100.
 
 ## Tests
 
@@ -38,7 +57,7 @@ At 2.5 seconds per ball the simulator emits 34,560 deliveries per day. Continuou
 
 ## Submission checklist
 
-Verify the live URL from incognito, run a hosted fan-out test, add actual evaluator login instructions privately where possible, and keep the deployment available through 31 January 2027. Check the challenge rules for public repository creation and commit history. This archive has no submission or fabricated commits.
+Verify the live URL from incognito, run a hosted fan-out test, add actual evaluator login instructions privately where possible, and keep the deployment available through 31 January 2027.
 
 ## Feature status and AI usage log
 
