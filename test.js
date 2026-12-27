@@ -45,6 +45,7 @@ test(
       let raw = "";
       for await (const chunk of req) raw += chunk;
       const { tools, messages } = JSON.parse(raw);
+      const data = JSON.parse(messages[1].content);
       const moderation = messages[0].content.startsWith("Classify");
       if (!tools && !moderation) await sleep(200);
       res.end(
@@ -68,7 +69,7 @@ test(
                       ? raw.includes("badword")
                         ? "BLOCK"
                         : "SAFE"
-                      : "A delivery from the mock.",
+                      : data.batter + " " + data.phrases[0] + ".",
                   },
             },
           ],
@@ -130,6 +131,9 @@ test(
     };
     const { user, token } = await call("auth/signup", creds);
     assert.equal(user.role, "fan");
+    assert.equal(user.hash, undefined);
+    await call("auth/signup", { ...creds, email: " FAN@test.in " }, null, 409);
+    await call("predictions", { innings: 1, over: 2, bucket: "7" }, token, 400);
     await call("simulate", {}, token, 403);
     await call("simulate", {}, null, 401);
     const admin = (
@@ -161,6 +165,14 @@ test(
     await wait(() =>
       fans.every((a) => a.filter((v) => v.type === "ball").length >= 2),
     );
+    for (const events of fans)
+      assert.deepEqual(
+        events
+          .filter((e) => e.type === "ball")
+          .slice(0, 2)
+          .map((e) => e.seq),
+        [cur.seq + 1, cur.seq + 2],
+      );
     const times = fans.flatMap((a) =>
       a.filter((v) => v.type === "ball").map((v) => v.received - v.created),
     );
@@ -174,7 +186,7 @@ test(
     sockets[0].close();
     const cursor = fans[0].filter((v) => v.type === "ball").at(-1).seq;
     const n = (await snap()).next;
-    const input = { ...n, bucket: "6-10" };
+    const input = { innings: n.innings, over: n.over, bucket: "6-10" };
     const post = () =>
       fetch(base + "/api/matches/demo/predictions", {
         method: "POST",
@@ -237,3 +249,16 @@ test(
     assert.ok((await call("balls?since=0")).balls.some((x) => x.aiGenerated));
   },
 );
+test("chase rate, extra on match point and last-ball tie", () => {
+  const s = deliver(fresh(1, 2, 7), 1, 6).score;
+  assert.equal(s.requiredRuns, 1);
+  assert.equal(s.requiredRunRate, 0.05);
+  const finish = deliver(s, 2, "Wd").score;
+  assert.equal(finish.done, true);
+  assert.equal(finish.requiredRunRate, null);
+  assert.equal(finish.legalBalls, 1);
+  const tie = deliver({ ...s, legalBalls: 119 }, 3, 0).score;
+  assert.equal(tie.done, true);
+  assert.equal(tie.requiredRunRate, null);
+  assert.equal(tie.overs, "20.0");
+});

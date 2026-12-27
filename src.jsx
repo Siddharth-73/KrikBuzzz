@@ -39,7 +39,16 @@ function App() {
     s = b?.score,
     n = b?.next;
   useEffect(() => {
-    let cursor = 0;
+    let cursor = 0,
+      stopped = false,
+      socket,
+      timer,
+      delay = 1000;
+    function retry() {
+      if (stopped) return;
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 10000);
+    }
     async function connect() {
       try {
         S(cursor ? "Reconnecting" : "Connecting");
@@ -48,12 +57,13 @@ function App() {
           cursor = Math.max(0, matches[0].seq - 30);
           I(matches[0].ai);
         }
-        const ws = new WebSocket(
+        if (stopped) return;
+        const ws = (socket = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
             location.host +
             "/ws?matchId=demo&since=" +
             cursor,
-        );
+        ));
         ws.onmessage = (e) => {
           const v = JSON.parse(e.data);
           if (v.type === "ball" && v.seq > cursor) {
@@ -62,15 +72,18 @@ function App() {
             B((old) => [v, ...old].slice(0, 40));
           }
           if (v.type === "sync") {
+            delay = 1000;
             S("Live");
             api("chat")
               .then((x) =>
                 C((old) =>
                   [
                     ...new Map(
-                      [...x.messages, ...old].map((m) => [m.id, m]),
+                      [...old, ...x.messages].map((m) => [m.id, m]),
                     ).values(),
-                  ].slice(-50),
+                  ]
+                    .sort((a, b) => a.id - b.id)
+                    .slice(-50),
                 ),
               )
               .catch(() => E("Could not load chat"));
@@ -86,14 +99,19 @@ function App() {
         };
         ws.onclose = () => {
           S("Reconnecting");
-          setTimeout(connect, 1500);
+          retry();
         };
       } catch {
         S("Retrying");
-        setTimeout(connect, 2000);
+        retry();
       }
     }
     connect();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      socket?.close();
+    };
   }, []);
   async function run(fn) {
     if (!fan && !modal) {
@@ -128,7 +146,8 @@ function App() {
     <main>
       <header>
         <strong>
-          <i>ϟ</i> Krik<span>Buzzz</span>
+          <img src="/mark.svg" width="25" height="25" alt="" /> Krik
+          <span>Buzzz</span>
         </strong>
         <small role="status">● {status}</small>
         <button onClick={() => (fan ? save(null) : M(true))}>
@@ -155,6 +174,12 @@ function App() {
               Run rate <b>{s.runRate.toFixed(2)}</b>　
               {s.target ? "Target " + s.target : "Batting first"}
             </div>
+            {s.requiredRunRate != null && (
+              <div>
+                Need <b>{s.requiredRuns}</b> from {120 - s.legalBalls} balls ·
+                Required rate {s.requiredRunRate.toFixed(2)}
+              </div>
+            )}
             <hr />
             <div className="row">
               <small>Over {b.over}</small>
@@ -233,8 +258,11 @@ function App() {
                     <p>Scores appear after a predicted over ends.</p>
                   )}
                   {rank.map((x, i) => (
-                    <p key={x.id}>
-                      {i + 1}. {x.name} {x.id === fan?.id ? "(you)" : ""}
+                    <p key={x.id} className={x.id === fan?.id ? "me" : ""}>
+                      <strong className={i < 3 ? "podium" : ""}>
+                        {i + 1}.
+                      </strong>{" "}
+                      {x.name} {x.id === fan?.id ? "(you)" : ""}
                       <em>{x.points} pts</em>
                     </p>
                   ))}
@@ -272,10 +300,38 @@ function App() {
                     </div>
                   </form>
                   {tab === "Ask" ? (
-                    <p role="status">
-                      {answer ||
-                        "Ask about this innings, the score or run rate."}
-                    </p>
+                    <>
+                      <div className="row prompts">
+                        {[
+                          "Top scorer?",
+                          "Current run rate?",
+                          "Wickets fallen?",
+                          "What’s the target?",
+                        ].map((question) => (
+                          <button
+                            key={question}
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () =>
+                                A(
+                                  (
+                                    await api("ask", {
+                                      question: question.replace("’", "'"),
+                                    })
+                                  ).answer,
+                                ),
+                              )
+                            }
+                          >
+                            {question}
+                          </button>
+                        ))}
+                      </div>
+                      <p role="status">
+                        {answer ||
+                          "Ask about this innings, the score or run rate."}
+                      </p>
+                    </>
                   ) : (
                     <div className="chat">
                       {!messages.length && <p>Start the conversation.</p>}
@@ -285,7 +341,13 @@ function App() {
                         .map((x) => (
                           <p key={x.id}>
                             <b>{x.name} </b>
-                            {x.text}
+                            {x.text}{" "}
+                            <small>
+                              {new Date(x.created).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </small>
                           </p>
                         ))}
                     </div>
@@ -314,7 +376,9 @@ function App() {
           </div>
           <footer>
             Simulated match •{" "}
-            {ai ? "AI enabled with fallback" : "Local mode · AI key missing"}
+            {ai
+              ? "AI configured · fallback available"
+              : "Local mode · AI key missing"}
           </footer>
         </>
       )}

@@ -11,6 +11,8 @@ services:
       mountPath: /var/data
       sizeGB: 3
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: DB_PATH
         value: /var/data/match.db
       - key: JWT_SECRET

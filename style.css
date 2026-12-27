@@ -259,3 +259,40 @@ footer {
     display: none;
   }
 }
+body {
+  font-variant-numeric: tabular-nums;
+}
+header img {
+  vertical-align: middle;
+}
+.podium,
+.me {
+  color: var(--lime);
+}
+.panel strong {
+  font-size: inherit;
+  letter-spacing: normal;
+}
+.prompts {
+  margin-top: 12px;
+}
+.prompts button {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.oWd,
+.oNb {
+  background: #fbbf24;
+  color: #151000;
+}
+@media (max-width: 380px) {
+  header img {
+    display: none;
+  }
+  header {
+    gap: 5px;
+  }
+  header small {
+    font-size: 11px;
+  }
+}

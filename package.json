@@ -1,7 +1,8 @@
 {
-  "name": "krik",
+  "name": "krikbuzzz",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "Live T20 simulator with WebSocket replay, predictions, moderated chat and grounded AI match Q&A for India AI Open.",
   "main": "server.js",
   "scripts": {
     "build": "vite build",

@@ -83,6 +83,11 @@ export function deliver(prev, seq, outcome) {
     !!(s.target && s.runs >= s.target);
   s.overs = Math.floor(s.legalBalls / 6) + "." + (s.legalBalls % 6);
   s.runRate = s.legalBalls ? +((s.runs * 6) / s.legalBalls).toFixed(2) : 0;
+  s.requiredRuns = s.target ? Math.max(0, s.target - s.runs) : null;
+  s.requiredRunRate =
+    s.target && !s.done
+      ? +((6 * s.requiredRuns) / (120 - s.legalBalls)).toFixed(2)
+      : null;
   const detail =
     {
       Wd: "Wide, one extra",

@@ -95,6 +95,7 @@ function auth(q, r, next) {
 }
 const snapshot = () => ({
   id: "demo",
+  status: "live",
   seq: last?.seq || 0,
   score: state(),
   next: prediction(state()),
@@ -169,7 +170,10 @@ api.get("/chat", (q, r) =>
   }),
 );
 api.post("/chat", auth, async (q, r) => {
-  const text = clean(q.body?.text, 300);
+  const text = clean(
+    clean(q.body?.text, 300).normalize("NFKC").replace(/\s+/gu, " "),
+    300,
+  );
   if (!text) return fail(r, 400, "Use 1–300 characters");
   if (limited("chat" + q.user.id, 5, 10000))
     return fail(r, 429, "Five messages per 10 seconds");
@@ -198,6 +202,12 @@ api.post("/simulate", auth, (q, r) =>
   q.user.role === "admin" ? r.json(tick()) : fail(r, 403, "Admin only"),
 );
 app.use("/api", (q, r) => fail(r, 404, "Unknown endpoint"));
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  fail(res, status, status >= 500 ? "Server error" : "Invalid request body");
+});
 app.use(express.static("dist"));
 const server = app.listen(env.PORT || 3000, () =>
   console.log("Listening", server.address().port),
@@ -217,6 +227,10 @@ hub.on("connection", (ws, req) => {
   let cursor = since(params.get("since"));
   if (params.get("matchId") !== "demo" || cursor < 0)
     return ws.close(1008, "Invalid request");
+  ws.alive = true;
+  ws.on("pong", () => {
+    ws.alive = true;
+  });
   ws.replaying = true;
   function replay() {
     if (ws.readyState !== 1) return;
@@ -236,6 +250,15 @@ hub.on("connection", (ws, req) => {
   }
   replay();
 });
+setInterval(() => {
+  for (const ws of hub.clients) {
+    if (!ws.alive) ws.terminate();
+    else {
+      ws.alive = false;
+      ws.ping();
+    }
+  }
+}, 30000).unref();
 function tick() {
   const outcomes = [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6, "Wd", "Nb", "W"];
   const b = deliver(
@@ -250,7 +273,7 @@ function tick() {
     if (b.complete || b.score.done) {
       const vals = buckets.map((k) => points(k, b.score.overRuns));
       stmt(
-        "UPDATE predictions SET points=CASE bucket WHEN '0-5' THEN ? WHEN '6-10' THEN ? ELSE ? END WHERE game=? AND innings=? AND over=?",
+        "UPDATE predictions SET points=CASE bucket WHEN '0-5' THEN ? WHEN '6-10' THEN ? ELSE ? END WHERE game=? AND innings=? AND over=? AND points IS NULL",
       ).run(...vals, b.game, b.innings, b.over);
     }
     db.exec("COMMIT");

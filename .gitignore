@@ -5,3 +5,8 @@
 node_modules/
 dist/
 .wrangler/
+
+.DS_Store
+*.log
+*.sqlite*
+__pycache__/

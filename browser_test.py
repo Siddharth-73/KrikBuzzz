@@ -7,7 +7,7 @@ with sync_playwright() as p:
  page.set_default_timeout(15000)
  page.goto(os.getenv('APP_URL','http://localhost:3000'))
  page.wait_for_selector('h1')
- for width in [320,390,1280]:
+ for width in [320,360,390,430,768,1024,1440]:
   page.set_viewport_size({'width':width,'height':800})
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
  page.set_viewport_size({'width':360,'height':780})
