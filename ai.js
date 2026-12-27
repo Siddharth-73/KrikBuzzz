@@ -1,43 +1,47 @@
 const key = process.env.AI_KEY;
+const endpoint =
+  process.env.AI_URL ||
+  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const model = process.env.AI_MODEL || "gemini-3.1-flash-lite";
 let pause = 0,
   active = 0;
 export async function infer(system, data, tools) {
   if (!key || Date.now() < pause || active >= 8) return null;
   active++;
   try {
-    const res = await fetch(
-      process.env.AI_URL || "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        signal: AbortSignal.timeout(5000),
-        headers: {
-          Authorization: "Bearer " + key,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: process.env.AI_MODEL || "llama-3.1-8b-instant",
-          temperature: 0,
-          max_tokens: 90,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: JSON.stringify(data) },
-          ],
-          ...(tools
-            ? {
-                tools: tools.map((name) => ({
-                  type: "function",
-                  function: {
-                    name,
-                    description: name,
-                    parameters: { type: "object", properties: {} },
-                  },
-                })),
-                tool_choice: "required",
-              }
-            : {}),
-        }),
+    const res = await fetch(endpoint, {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify({
+        model,
+        ...(model.startsWith("gemini-3.")
+          ? { reasoning_effort: "minimal" }
+          : {}),
+        temperature: 0,
+        max_tokens: 256,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: JSON.stringify(data) },
+        ],
+        ...(tools
+          ? {
+              tools: tools.map((name) => ({
+                type: "function",
+                function: {
+                  name,
+                  description: name,
+                  parameters: { type: "object", properties: {} },
+                },
+              })),
+              tool_choice: "required",
+            }
+          : {}),
+      }),
+    });
     if (!res.ok) {
       if (res.status === 429) pause = Date.now() + 30000;
       console.warn("Model HTTP", res.status);

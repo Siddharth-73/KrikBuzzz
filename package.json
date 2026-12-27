@@ -5,6 +5,7 @@
   "description": "Live T20 simulator with WebSocket replay, predictions, moderated chat and grounded AI match Q&A for India AI Open.",
   "main": "server.js",
   "scripts": {
+    "check:ai": "node --env-file-if-exists=.env check-ai.js",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test test.js"
