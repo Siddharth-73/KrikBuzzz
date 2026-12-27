@@ -27,6 +27,8 @@
     "node": "24.x"
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "prettier": "^3.10.3",
+    "wrangler": "^4.177.0"
   }
 }

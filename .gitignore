@@ -10,3 +10,5 @@ dist/
 *.log
 *.sqlite*
 __pycache__/
+
+.dev.vars*

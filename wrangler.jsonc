@@ -1,0 +1,6 @@
+{
+  "name": "krikbuzzz",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-20",
+  "services": [{ "binding": "BACKEND", "service": "krikbuzzz-api" }],
+}

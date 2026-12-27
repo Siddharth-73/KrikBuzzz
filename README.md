@@ -47,20 +47,33 @@ For UI testing, run a fresh local server without a provider key. In a separate t
 
 Optional CHROME_PATH selects a Chromium executable. APP_URL defaults to http://localhost:3000. This smoke test creates a fan and posts chat, so use a test database.
 
-## Hosting
+## Cloudflare deployment
 
-Use the included render.yaml with a single always-on Render web service. Review billing before enabling it. The proposed 3 GB persistent disk mounts at /var/data. Keep DB_PATH there. Back up the database and monitor disk space. The free web service can sleep and its local storage is ephemeral. The app serves both the UI and API from the same origin. Use the Render URL to verify health, incognito signup, the demo feed and AI before linking a domain.
+[Live match](https://krikbuzzz.n3ro.in) · [Health check](https://krikbuzzz.n3ro.in/api/health)
 
-For Cloudflare Pages use Node 24, build command npm run build and output dist. Set BACKEND_ORIGIN to the HTTPS Render origin without a path. Deploy the functions directory with Pages, including its root proxy.js dependency. The functions forward /api/* and /ws including upgrades. Attach krikbuzzz.n3ro.in in Pages. Alternatively point the hostname straight to the Render custom domain using Cloudflare DNS. Use the same public host for browser, REST and WebSocket tests. Neither hosted route has been exercised here.
+The deployed app uses Cloudflare Pages, a service binding to an Express Worker, one SQLite Durable Object and Workers AI. The Node server remains available for local development. The Render example is a separate paid alternative.
 
-At 2.5 seconds per ball the simulator emits 34,560 deliveries per day. Continuous commentary can require that many model calls plus chat and questions. Check provider quotas and test live tool calls. A free AI tier may be insufficient. A 429 pauses model calls for 30 seconds.
+Run the following from a clean checkout with Node 24. For a new account, create the Pages project once with `npx wrangler pages project create krikbuzzz --production-branch main` using an available name and update wrangler.jsonc accordingly. On first deployment prepare an ignored .env.cloudflare containing only a random JWT_SECRET, ADMIN_EMAIL and a strong ADMIN_PASSWORD. Keep this file private. Existing deployments retain secrets if the secrets flag is omitted.
 
-## Submission checklist
+    npm ci
+    npm run build
+    npx wrangler login
+    npx wrangler deploy -c worker.jsonc --secrets-file .env.cloudflare
+    npx wrangler pages deploy dist --project-name krikbuzzz --branch main
+    node verify-live.js https://krikbuzzz.n3ro.in
 
-Verify the live URL from incognito, run a hosted fan-out test, add actual evaluator login instructions privately where possible, and keep the deployment available through 31 January 2027.
+Associate the subdomain in Pages before setting its GoDaddy CNAME to the Pages project hostname. HTTPS is managed by Cloudflare. The first request or a five-minute scheduled check starts the alarm chain. Production does not depend on an open browser or a local process.
+
+### Cost and limits
+
+The Free plan covers the current deployment. A 2.5-second cadence uses about 34,560 alarms and 69,120 base writes daily including rearming. Commentary cache misses, signups, predictions and chat add writes. Check Cloudflare usage against daily quotas and the 1 GB object storage limit. Ball snapshots are compressed and retained without pruning. Extended operation will eventually require additional storage. Exhausting a free quota can interrupt service. Alarms can be delayed.
+
+### Submission checklist
+
+Share evaluator credentials privately and monitor availability through 31 January 2027.
 
 ## Feature status and AI usage log
 
-M1–M7 have implementation paths. Live provider quality, production latency and long-running availability are unverified. Redis scale-out, innings highlights, PWA, voice and push bonuses are excluded.
+M1–M7 have implementation paths. See TESTING.md for measured results. Long-running availability and AI accuracy are not guaranteed. Redis scale-out, innings highlights, PWA, voice and push bonuses are excluded.
 
 OpenAI Codex assisted with interpreting the supplied brief, designing the simulator, implementing the frontend, backend, database and tests, running local validation and writing docs. The runtime model is called for commentary, question routing and moderation. Review the implementation before any authorship declaration or walkthrough.

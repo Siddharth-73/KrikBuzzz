@@ -53,3 +53,9 @@ The first delivery locks an over even if illegal. Predictions are for the next u
 Signup normalizes email and assigns fan server-side. Passwords use bcrypt. A seven-day signed bearer token identifies a user. Each protected request loads their current role from SQLite. Only an environment-provisioned admin can advance the match. The browser clears its session on logout.
 
 Each user can have many messages and predictions through foreign keys to users.id. Balls use seq as the primary key. The single demo match makes match ID implicit. The timer and admin route share one synchronous delivery transaction. Only committed deliveries enter the WebSocket hub. Commentary updates the corresponding row by sequence later. The same process serves the built UI, minimizing deployment dependencies. Run one replica with a persistent disk.
+
+## Cloudflare runtime
+
+Pages Functions forward /api/* and /ws to the private BACKEND service. A single MatchRoom named demo owns Express request handling, a SQLite database and the WebSocket set. AsyncLocalStorage scopes the Node HTTP bridge to that object's Express app. Local Node and production share match.js. The local ws server and Cloudflare WebSocketPair implement the same wire format.
+
+A persistent alarm schedules the next tick before generating a delivery. The scheduled Worker checks every five minutes for a missing or stalled alarm. No viewer is required. A transaction inserts a compressed snapshot and settles predictions. Replay reads compressed rows in batches, sends ordinary JSON and switches to live fan-out without yielding after the last read. An object restart recovers the latest ball. Connections reconnect using their own cursor. In-memory request counters and the commentary cache reset on restart.
